@@ -31,6 +31,10 @@ on:
       - '.github/scripts/**'
   workflow_dispatch:
     inputs:
+      publish_update:
+        description: Publish the signed Preview APK (also enable preview_apk) on GitHub Releases
+        type: boolean
+        default: false
       full_suite:
         description: Run both Android emulator versions and release assembly
         type: boolean
@@ -139,6 +143,8 @@ jobs:
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
             summary.write('### APK sizes (not installed size)\n')
             for apk in pathlib.Path('app/build/outputs/apk').rglob('*.apk'):
+                if apk.stat().st_size > 60 * 1024 * 1024:
+                    print(f'::warning::{apk} exceeds the 60 MiB APK budget')
                 summary.write(f'- {apk}: {apk.stat().st_size:,} bytes\n')
         PYTHON
 
@@ -166,6 +172,11 @@ jobs:
         run: bash .github/scripts/gradle-with-bounded-retry.sh ./gradlew :app:assemblePreview --build-cache --configuration-cache --stacktrace
       - name: Verify preview identity and signing certificate
         run: bash .github/scripts/verify-preview-apk.sh
+      - name: Version the verified Preview installer
+        run: |
+          cd app/build/distribution/preview
+          mv PantryPal-Preview.apk "PantryPal-1.1.$GITHUB_RUN_NUMBER-preview.apk"
+          sha256sum *.apk > SHA256SUMS
       - name: Upload PantryPal Preview APK
         uses: actions/upload-artifact@v7
         with:
@@ -241,3 +252,30 @@ jobs:
         working-directory: firebase
       - run: npm test
         working-directory: firebase
+
+  publish-update:
+    needs: preview-apk
+    if: github.event_name == 'workflow_dispatch' && inputs.preview_apk && inputs.publish_update
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: pantrypal-preview-apk
+          path: installer
+      - name: Publish verified Android installer and checksum
+        working-directory: installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.ref || github.sha }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          apk="$(echo PantryPal-*.apk)"
+          bytes=$(stat -c %s "$apk")
+          echo "Installer size: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
+          if (( bytes > 60*1024*1024 )); then echo "::warning::Installer exceeds 60 MiB"; fi
+          tag="v1.1.$GITHUB_RUN_NUMBER-preview"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_EVENT_NAME" == push ]]; then tag="$GITHUB_REF_NAME"; fi
+          gh release create "$tag" "$apk" SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$TARGET" --generate-notes --title "${apk%.apk}" --prerelease

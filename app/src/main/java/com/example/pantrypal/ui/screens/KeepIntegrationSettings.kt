@@ -45,6 +45,8 @@ fun KeepIntegrationSettings() {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Google Keep & voice shopping", style = MaterialTheme.typography.titleLarge)
+            Text("Long-press PantryPal and choose Voice add. Say one item, check it and tap Add for the selected week.")
+            Text("For automatic imports with an approved Workspace account, use a Keep checklist called Weekly Shop.")
             Text(status, style = MaterialTheme.typography.bodyMedium)
             Text("For any Google account: open your Keep shopping note, choose Send, then PantryPal. Unticked items are added to the active shopping week.")
             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Workspace account email") }, singleLine = true,

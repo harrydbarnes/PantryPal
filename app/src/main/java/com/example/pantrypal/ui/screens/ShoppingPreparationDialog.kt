@@ -1,5 +1,6 @@
 package com.example.pantrypal.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pantrypal.ui.components.expressiveItem
 import com.example.pantrypal.ui.components.expressiveItems
 import com.example.pantrypal.ui.components.expressiveItemsIndexed
@@ -19,8 +20,8 @@ import com.example.pantrypal.viewmodel.ShoppingBuildPreview
 /** The same review is used from Plan and Shop. No list changes occur until Apply. */
 @Composable
 fun ShoppingPreparationDialog(viewModel: MainViewModel, preview: ShoppingBuildPreview, weekName: String) {
-    val saving by viewModel.saving.collectAsState()
-    val error by viewModel.actionError.collectAsState()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val error by viewModel.actionError.collectAsStateWithLifecycle()
     val quantities = preview.quantities
     val decisions = preview.decisions
     val replaceEdited = preview.replaceEdited

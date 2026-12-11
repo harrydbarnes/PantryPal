@@ -1,5 +1,6 @@
 package com.example.pantrypal.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pantrypal.ui.components.expressiveItem
 import com.example.pantrypal.ui.components.expressiveItems
 import com.example.pantrypal.ui.components.expressiveItemsIndexed
@@ -34,8 +35,8 @@ fun ScanOutScreen(
     onShowSnackbar: (String) -> Unit,
     viewModel: MainViewModel
 ) {
-    val saving by viewModel.saving.collectAsState()
-    val error by viewModel.actionError.collectAsState()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val error by viewModel.actionError.collectAsStateWithLifecycle()
     androidx.activity.compose.BackHandler(enabled = saving) { }
     var detectedBarcode by remember { mutableStateOf<String?>(null) }
     // Batch mode: Queue of items to consume

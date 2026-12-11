@@ -1,5 +1,6 @@
 package com.example.pantrypal.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.imePadding
@@ -79,7 +80,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,8 +127,8 @@ fun ShoppingListScreen(
     onOpenHousehold: () -> Unit = {},
     household: HouseholdSyncUiState = HouseholdSyncUiState()
 ) {
-    val profile by viewModel.shoppingProfile.collectAsState()
-    val locations by viewModel.shoppingLocations.collectAsState()
+    val profile by viewModel.shoppingProfile.collectAsStateWithLifecycle()
+    val locations by viewModel.shoppingLocations.collectAsStateWithLifecycle()
     ShopThemeHost(profile, locations) { themeControls ->
         ShoppingListContent(viewModel, onScanReceipt, onOpenShoppingTools, onOpenHousehold, household, themeControls)
     }
@@ -144,8 +144,8 @@ private fun ShoppingListContent(
     household: HouseholdSyncUiState,
     themeControls: @Composable () -> Unit
 ) {
-    val layout by viewModel.shoppingLayoutState.collectAsState()
-    val profile by viewModel.shoppingProfile.collectAsState()
+    val layout by viewModel.shoppingLayoutState.collectAsStateWithLifecycle()
+    val profile by viewModel.shoppingProfile.collectAsStateWithLifecycle()
     var newShopName by rememberSaveable { mutableStateOf("") }
     var showAddShop by rememberSaveable { mutableStateOf(false) }
     val profileNames = remember(layout) {
@@ -155,48 +155,51 @@ private fun ShoppingListContent(
         }.getOrDefault(emptyMap())
     }
     val profileName = profileNames[profile] ?: "My shop"
-    val aisleMode by viewModel.prefersAisleMode.collectAsState()
-    val inventory by viewModel.inventoryState.collectAsState()
-    val currentWeek by viewModel.currentWeek.collectAsState()
-    val coreSaving by viewModel.saving.collectAsState()
-    val adding by viewModel.quickAdding.collectAsState()
-    val completing by viewModel.shoppingCompleting.collectAsState()
+    var focus by rememberSaveable { mutableStateOf(false) }
+    val preferredAisles by viewModel.prefersAisleMode.collectAsStateWithLifecycle()
+    val aisleMode = focus || preferredAisles
+
+    val currentWeek by viewModel.currentWeek.collectAsStateWithLifecycle()
+    val coreSaving by viewModel.saving.collectAsStateWithLifecycle()
+    val adding by viewModel.quickAdding.collectAsStateWithLifecycle()
+    val completing by viewModel.shoppingCompleting.collectAsStateWithLifecycle()
     val saving = coreSaving || adding || completing
-    val products by viewModel.shoppingProducts.collectAsState()
+    val products = if (focus) emptyList() else viewModel.shoppingProducts.collectAsStateWithLifecycle().value
     var shopMode by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
-    DisposableEffect(view, shopMode) {
-        view.keepScreenOn = shopMode
+    DisposableEffect(view, shopMode, focus) {
+        view.keepScreenOn = shopMode || focus
         onDispose { view.keepScreenOn = false }
     }
     val keyboardVisible = WindowInsets.isImeVisible
-    val actionError by viewModel.actionError.collectAsState()
+    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     var editAisles by rememberSaveable { mutableStateOf(false) }
     var movingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
     val aisles = remember(layout, profile) {
         runCatching { com.google.gson.Gson().fromJson(layout[ShoppingAisles.orderKey(profile)], Array<String>::class.java)?.toList() }
             .getOrNull()?.let(ShoppingAisles::cleanOrder) ?: ShoppingAisles.exampleOrder
     }
-    val shoppingList by viewModel.shoppingListState.collectAsState()
-    val sections by viewModel.shoppingSectionsState.collectAsState()
-    val history by viewModel.shoppingHistoryState.collectAsState()
-    val mealWeeks by viewModel.mealWeeksState.collectAsState()
-    val selectedWeek by viewModel.shoppingWeek.collectAsState()
-    val buildPreview by viewModel.shoppingBuildPreview.collectAsState()
-    val lastShoppingChangeAt by viewModel.shoppingLastChangedAt.collectAsState()
-    val shoppingArchive by viewModel.shoppingArchiveState.collectAsState()
+    val shoppingList by viewModel.shoppingListState.collectAsStateWithLifecycle()
+    val sections by viewModel.shoppingSectionsState.collectAsStateWithLifecycle()
+    val history by viewModel.shoppingHistoryState.collectAsStateWithLifecycle()
+    val mealWeeks by viewModel.mealWeeksState.collectAsStateWithLifecycle()
+    val selectedWeek by viewModel.shoppingWeek.collectAsStateWithLifecycle()
+    val buildPreview by viewModel.shoppingBuildPreview.collectAsStateWithLifecycle()
+    val lastShoppingChangeAt by viewModel.shoppingLastChangedAt.collectAsStateWithLifecycle()
+    val shoppingArchive = if (focus) emptyList() else viewModel.shoppingArchiveState.collectAsStateWithLifecycle().value
 
-    val loading by viewModel.shoppingLoading.collectAsState()
-    val shoppingError by viewModel.shoppingError.collectAsState()
+    val loading by viewModel.shoppingLoading.collectAsStateWithLifecycle()
+    val shoppingError by viewModel.shoppingError.collectAsStateWithLifecycle()
     var itemEditorSection by remember { mutableStateOf<ShoppingSectionEntity?>(null) }
     var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
     var editingSection by remember { mutableStateOf<ShoppingSectionEntity?>(null) }
     var showSectionEditor by remember { mutableStateOf(false) }
     var showPutAwayDialog by remember { mutableStateOf(false) }
+    val inventory = if (aisleMode || showPutAwayDialog) viewModel.inventoryState.collectAsStateWithLifecycle().value else emptyList()
     var showShoppingArchive by rememberSaveable { mutableStateOf(false) }
     var finishedCount by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    val lowStaples by viewModel.likelyRunningLowStaples.collectAsState()
+    val lowStaples = if (focus) emptyList() else viewModel.likelyRunningLowStaples.collectAsStateWithLifecycle().value
     var selectedStoreName by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedStore = selectedStoreName?.let(StoreTag::valueOf)
     var showTicked by rememberSaveable { mutableStateOf(false) }
@@ -224,7 +227,7 @@ private fun ShoppingListContent(
     }
 
     var showPlanningControls by rememberSaveable { mutableStateOf(false) }
-    val quickAddName by viewModel.quickAddDraft.collectAsState()
+    val quickAddName by viewModel.quickAddDraft.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -236,6 +239,42 @@ private fun ShoppingListContent(
     val monday = com.example.pantrypal.util.startOfWeek(java.time.LocalDate.now()).plusWeeks(weekOffset.toLong())
     val dateFormat = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK)
     val dates = "${monday.format(dateFormat)}–${monday.plusDays(6).format(dateFormat)}"
+
+    val suggestions = remember(products, history) { products.map { it.name } + history.map { it.displayName } }
+    val stores = remember(products) { products.associate { normalizeShoppingName(it.name) to it.preferredStore.label } }
+    val listed = remember(remainingRows) { remainingRows.map { normalizeShoppingName(it.name) }.toSet() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var undoJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var lastIds by remember(selectedWeek, selectedStore, focus, household.liveHouseholdId) {
+        mutableStateOf<Set<String>?>(null)
+    }
+    androidx.compose.runtime.LaunchedEffect(visibleItems, focus, loading, household.liveHouseholdId) {
+        if (loading || !focus || household.liveHouseholdId == null) return@LaunchedEffect
+        val previous = lastIds
+        lastIds = visibleItems.map { it.syncId }.toSet()
+        if (previous != null) {
+            val added = visibleItems.filter { it.syncId !in previous && !it.isChecked }
+            if (added.isNotEmpty()) snackbarHostState.showSnackbar("Added to shared list: " + added.take(3).joinToString { it.name })
+        }
+    }
+    val latestRows by androidx.compose.runtime.rememberUpdatedState(visibleItems)
+    fun tick(row: ShoppingItemEntity, lastInAisle: Boolean) {
+        viewModel.toggleShoppingItem(row) {
+            if (!focus) return@toggleShoppingItem
+            if (lastInAisle) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                scope.launch { listState.scrollToItem(0) }
+            }
+            undoJob?.cancel()
+            undoJob = scope.launch {
+                if (snackbarHostState.showSnackbar("${row.name} in trolley", "Undo",
+                        duration = androidx.compose.material3.SnackbarDuration.Short) == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                    val current = latestRows.firstOrNull { it.syncId == row.syncId }
+                    if (current == row.copy(isChecked = true)) viewModel.toggleShoppingItem(row.copy(isChecked = true))
+                }
+            }
+        }
+    }
 
     fun addQuickEntry(text: String) {
         val submittedDraft = viewModel.quickAddDraft.value
@@ -269,12 +308,12 @@ private fun ShoppingListContent(
             Surface(shape = MaterialTheme.shapes.large, tonalElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    QuickAddShoppingItem(
+                    if (!focus) QuickAddShoppingItem(
                         value = quickAddName, onValueChange = viewModel::setQuickAddDraft,
                         onSubmit = ::submitQuickAdd, onAddSuggestion = ::addQuickEntry,
-                        suggestions = products.map { it.name } + history.map { it.displayName },
-                        preferredStores = products.associate { normalizeShoppingName(it.name) to it.preferredStore.label },
-                        listedNames = remainingRows.map { normalizeShoppingName(it.name) }.toSet(),
+                        suggestions = suggestions,
+                        preferredStores = stores,
+                        listedNames = listed,
                         enabled = !saving
                     )
                     if (!keyboardVisible && unfinishedPurchases.isNotEmpty()) {
@@ -299,7 +338,7 @@ private fun ShoppingListContent(
                             Text("${currentWeekDetails?.displayName ?: "Week $selectedWeek"} · ${remainingRows.size} left", style = MaterialTheme.typography.titleMedium)
                             if (!keyboardVisible) Text(dates, style = MaterialTheme.typography.bodySmall)
                         }
-                        IconToggleButton(checked = shopMode, onCheckedChange = { shopMode = it }) {
+                        if (!focus) IconToggleButton(checked = shopMode, onCheckedChange = { shopMode = it }) {
                             Icon(Icons.Outlined.LightMode, contentDescription = stringResource(
                                 if (shopMode) R.string.shopping_screen_on_enabled else R.string.shopping_screen_on_disabled))
                         }
@@ -323,16 +362,25 @@ private fun ShoppingListContent(
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                         )
                     }
-                    if (!keyboardVisible) TextButton(onClick = onOpenHousehold, contentPadding = PaddingValues(0.dp)) {
-                        Icon(Icons.Outlined.Group, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(household.syncLabelRes))
+                    if (!keyboardVisible) Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            focus = !focus
+                            scope.launch { listState.scrollToItem(0) }
+                        }) { Text(if (focus) "Exit shop" else "Start shop") }
+                        if (focus) {
+                            TripSummary(unfinishedPurchases, viewModel, remainingRows.size)
+                        } else TextButton(onClick = onOpenHousehold, contentPadding = PaddingValues(0.dp)) {
+                            Icon(Icons.Outlined.Group, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(household.syncLabelRes))
+                        }
                     }
                 }
             }
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -342,7 +390,7 @@ private fun ShoppingListContent(
             actionError?.let { message -> expressiveItem { Text(message, color = MaterialTheme.colorScheme.error) } }
             // Keep the list in view while entering groceries. Restore preparation
             // controls as soon as the keyboard closes, without changing their state.
-            if (!keyboardVisible) {
+            if (!keyboardVisible && !focus) {
             expressiveItem { themeControls() }
             if (lowStaples.isNotEmpty()) expressiveItem {
                 Text("Likely Running Low", style = MaterialTheme.typography.titleMedium)
@@ -496,7 +544,7 @@ private fun ShoppingListContent(
                         stickyHeader(key = "aisle-$aisle") { Surface(Modifier.fillMaxWidth().then(shoppingMotion()), color = MaterialTheme.colorScheme.surfaceContainer) { Text(aisle, Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge) } }
                         expressiveItemsIndexed(rows, key = { _, row -> "item-${row.syncId}" }) { index, row ->
                             Card(Modifier.fillMaxWidth(), shape = shoppingSegmentShape(index, rows.size)) {
-                                ShoppingListItemRow(row, { viewModel.toggleShoppingItem(row) }, { editingItem = row; itemEditorSection = sections.firstOrNull { it.sectionId == row.sectionId } }, { deleteWithUndo(row) }, layout[ShoppingMetadata.checkStock(row.syncId)] == "true", { viewModel.confirmShoppingStock(row) }, onCycleStore = { viewModel.cycleShoppingStore(row) }, onMove = { movingItem = row })
+                                ShoppingListItemRow(row, { tick(row, rows.size == 1) }, { editingItem = row; itemEditorSection = sections.firstOrNull { it.sectionId == row.sectionId } }, { deleteWithUndo(row) }, layout[ShoppingMetadata.checkStock(row.syncId)] == "true", { viewModel.confirmShoppingStock(row) }, onCycleStore = { viewModel.cycleShoppingStore(row) }, onMove = { movingItem = row }, large = focus)
                             }
                         }
                     }
@@ -558,7 +606,7 @@ private fun ShoppingListContent(
                 }
             }
 
-            if (shoppingArchive.isNotEmpty()) {
+            if (!focus && shoppingArchive.isNotEmpty()) {
                 expressiveItem {
                     OutlinedButton(
                         onClick = { showShoppingArchive = !showShoppingArchive },
@@ -691,7 +739,7 @@ private fun ShoppingListContent(
         )
     }
 
-    val reviewOpen by viewModel.shoppingReviewOpen.collectAsState()
+    val reviewOpen by viewModel.shoppingReviewOpen.collectAsStateWithLifecycle()
     buildPreview?.takeIf { reviewOpen }?.let { preview ->
         ShoppingPreparationDialog(viewModel, preview, mealWeeks.firstOrNull { it.weekId == preview.weekId }?.displayName ?: "Week ${preview.weekId}")
     }
@@ -1001,7 +1049,8 @@ fun ShoppingListItemRow(
     needsStockCheck: Boolean = false,
     onConfirmStock: () -> Unit = {},
     onCycleStore: (() -> Unit)? = null,
-    onMove: (() -> Unit)? = null
+    onMove: (() -> Unit)? = null,
+    large: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val toggleWithFeedback = {
@@ -1013,7 +1062,7 @@ fun ShoppingListItemRow(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(Modifier.weight(1f).heightIn(min = 48.dp).toggleable(value = item.isChecked,
+        Row(Modifier.weight(1f).heightIn(min = if (large) 72.dp else 48.dp).toggleable(value = item.isChecked,
             enabled = item.quantity > 0 || item.isChecked, role = Role.Checkbox,
             onValueChange = { toggleWithFeedback() }).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -1022,7 +1071,7 @@ fun ShoppingListItemRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                 textDecoration = if (item.isChecked) TextDecoration.LineThrough else null,
                 color = if (item.isChecked) {
                     MaterialTheme.colorScheme.onSurfaceVariant

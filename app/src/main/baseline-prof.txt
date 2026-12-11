@@ -1,0 +1,12 @@
+Lcom/example/pantrypal/PantryPalApplication;
+HSPLcom/example/pantrypal/PantryPalApplication;->onCreate()V
+Lcom/example/pantrypal/MainActivity;
+HSPLcom/example/pantrypal/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/example/pantrypal/viewmodel/MainViewModel;
+Lcom/example/pantrypal/viewmodel/PantryFeaturesViewModel;
+Lcom/example/pantrypal/data/database/KitchenDatabase_Impl;
+Lcom/example/pantrypal/data/repository/KitchenRepository;
+Lcom/example/pantrypal/ui/theme/ThemeKt;
+Lcom/example/pantrypal/ui/components/MarketBoardKt;
+Lcom/example/pantrypal/ui/screens/ShoppingListScreenKt;
+HPLcom/example/pantrypal/util/InventoryShoppingLogicKt;->normalizeShoppingName(Ljava/lang/String;)Ljava/lang/String;

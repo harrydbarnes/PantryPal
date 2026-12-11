@@ -293,6 +293,15 @@ class MainViewModel(private val repository: KitchenRepository, application: Appl
         _quickAddDraft.value = value
         prefs.edit().putString("shopping_quick_add_draft", value).apply()
     }
+    val trolleyPrices by lazy {
+        (getApplication<Application>() as com.example.pantrypal.PantryPalApplication)
+            .featuresRepository.prices.map { rows ->
+                rows.filter { it.currencyCode == "GBP" && it.quantity > 0 && it.priceMinor >= 0 }
+                    .groupBy { com.example.pantrypal.util.normalizeShoppingName(it.displayName) }
+            }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    }
+
     val shoppingProducts = repository.getAllItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun completeShopAndRestock(store: com.example.pantrypal.data.entity.StoreTag?, removeOnly: Boolean = false, onFinished: (Int) -> Unit = {}) {
@@ -931,9 +940,12 @@ class MainViewModel(private val repository: KitchenRepository, application: Appl
         }
     }
 
-    fun toggleShoppingItem(item: ShoppingItemEntity) {
-        shoppingAction {
-            repository.editShoppingItem(item.syncId) { it.copy(isChecked = !item.isChecked) }
+    fun toggleShoppingItem(item: ShoppingItemEntity, onSaved: () -> Unit = {}) {
+        shoppingAction(onSaved) {
+            repository.editShoppingItem(item.syncId) {
+                check(it.isChecked == item.isChecked) { "The list changed. Check this item again." }
+                it.copy(isChecked = !item.isChecked)
+            }
             if (item.isChecked) repository.deleteShoppingMetadata(ShoppingMetadata.completed(item.syncId))
             markShoppingChanged()
         }

@@ -1,5 +1,6 @@
 package com.example.pantrypal
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pantrypal.ui.screens.CookingReviewDialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +18,9 @@ import android.os.Build
 import android.provider.Settings
 import android.net.Uri
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.flow.collect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -168,8 +171,8 @@ class MainActivity : ComponentActivity() {
             val viewModel: MainViewModel = viewModel(factory = viewModelFactory)
             val featuresViewModel: PantryFeaturesViewModel =
                 androidx.lifecycle.viewmodel.compose.viewModel(factory = featuresViewModelFactory)
-            val appSettings by viewModel.appSettings.collectAsState()
-            val shoppingLocations by viewModel.shoppingLocations.collectAsState()
+            val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+            val shoppingLocations by viewModel.shoppingLocations.collectAsStateWithLifecycle()
             val systemDarkTheme = isSystemInDarkTheme()
             val darkTheme = when (appSettings.themeMode) {
                 AppThemeMode.SYSTEM -> systemDarkTheme
@@ -233,6 +236,7 @@ class MainActivity : ComponentActivity() {
 @Suppress("DEPRECATION")
 private fun extractShoppingIncoming(intent: Intent?, operationId: String): ShoppingIncomingRequest? {
     if (intent == null) return null
+    if (intent.action == "com.example.pantrypal.OPEN_PANTRY") return ShoppingIncomingRequest(operationId, "", "PANTRY")
     if (intent.action == "com.example.pantrypal.OPEN_SHOPPING") return ShoppingIncomingRequest(operationId, "", "OPEN")
     if (intent.action == Intent.ACTION_INSERT) {
         val value = intent.extras?.get("voice_item_names")
@@ -310,15 +314,31 @@ fun KitchenApp(
     incomingShopping: StateFlow<ShoppingIncomingRequest?> = MutableStateFlow(null),
     onShoppingIncomingConsumed: () -> Unit = {}
 ) {
-    val inventory by viewModel.inventoryState.collectAsState()
-    val expiringItems by viewModel.expiringItemsState.collectAsState()
-    val restockSuggestions by viewModel.restockSuggestionsState.collectAsState()
-    val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsState()
-    val hasSeenSettingsIntro by viewModel.hasSeenSettingsIntro.collectAsState()
+    val launchPrefs = LocalContext.current.getSharedPreferences("launch", Context.MODE_PRIVATE)
+    val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
+    val hasSeenSettingsIntro by viewModel.hasSeenSettingsIntro.collectAsStateWithLifecycle()
 
     var currentScreen by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<AppScreen, Int>(
         save = { it.titleResId }, restore = { id -> listOf(AppScreen.Dashboard, AppScreen.Inventory, AppScreen.ShoppingList, AppScreen.AddManual, AppScreen.ScanIn, AppScreen.ScanOut, AppScreen.Settings, AppScreen.PastItems, AppScreen.MealPlan, AppScreen.Recipes, AppScreen.Receipt, AppScreen.ShoppingTools, AppScreen.DataManagement, AppScreen.Household).firstOrNull { it.titleResId == id } ?: AppScreen.Dashboard }
-    )) { mutableStateOf<AppScreen>(if (viewModel.shoppingBuildPreview.value != null) AppScreen.ShoppingList else AppScreen.Dashboard) }
+    )) { mutableStateOf<AppScreen>(if (viewModel.shoppingBuildPreview.value != null) AppScreen.ShoppingList else when {
+        !launchPrefs.getBoolean("resume", false) -> AppScreen.Dashboard
+        else -> when (launchPrefs.getString("last", "")) {
+            "shop" -> AppScreen.ShoppingList
+            "plan" -> AppScreen.MealPlan
+            "pantry" -> AppScreen.Inventory
+            else -> AppScreen.Dashboard
+        }
+    }) }
+    LaunchedEffect(currentScreen) {
+        val destination = when (currentScreen) {
+            AppScreen.Inventory -> "pantry"
+            AppScreen.MealPlan -> "plan"
+            AppScreen.ShoppingList -> "shop"
+            AppScreen.Dashboard -> "home"
+            else -> return@LaunchedEffect
+        }
+        launchPrefs.edit().putString("last", destination).apply()
+    }
     var showOnboarding by rememberSaveable {
         mutableStateOf(!hasCompletedOnboarding)
     }
@@ -444,10 +464,15 @@ fun KitchenApp(
     }
 
     val shoppingResources = androidx.compose.ui.platform.LocalResources.current
-    val shoppingIncoming by incomingShopping.collectAsState()
+    val shoppingIncoming by incomingShopping.collectAsStateWithLifecycle()
     LaunchedEffect(shoppingIncoming, hasCompletedOnboarding) {
         val request = shoppingIncoming ?: return@LaunchedEffect
         if (!hasCompletedOnboarding) return@LaunchedEffect
+        if (request.source == "PANTRY") {
+            currentScreen = AppScreen.Inventory
+            onShoppingIncomingConsumed()
+            return@LaunchedEffect
+        }
         currentScreen = AppScreen.ShoppingList
         if (request.source == "OPEN") { onShoppingIncomingConsumed(); return@LaunchedEffect }
         try {
@@ -471,7 +496,7 @@ fun KitchenApp(
         }
     }
 
-    val incomingRecipeUrl by incomingSharedRecipeUrl.collectAsState()
+    val incomingRecipeUrl by incomingSharedRecipeUrl.collectAsStateWithLifecycle()
     LaunchedEffect(incomingRecipeUrl) {
         incomingRecipeUrl?.let { url ->
             currentScreen = AppScreen.Recipes
@@ -480,7 +505,7 @@ fun KitchenApp(
         }
     }
 
-    val incomingReminderAction by incomingShoppingReminderAction.collectAsState()
+    val incomingReminderAction by incomingShoppingReminderAction.collectAsStateWithLifecycle()
     LaunchedEffect(incomingReminderAction) {
         incomingReminderAction?.let { action ->
             currentScreen = AppScreen.ShoppingList
@@ -660,7 +685,7 @@ fun KitchenApp(
     if (showOnboarding) {
         OnboardingScreen(
             householdContent = {
-                val household by featuresViewModel.householdState.collectAsState()
+                val household by featuresViewModel.householdState.collectAsStateWithLifecycle()
                 Column(Modifier.fillMaxSize()) {
                     if (household.liveHouseholdId != null && household.lastSyncedAt != null &&
                         !household.liveWorking && !household.liveSyncing && !household.livePending && !household.liveFailed) {
@@ -694,8 +719,8 @@ fun KitchenApp(
             },
             onSaveKitchen = viewModel::saveOnboardingKitchen,
             initialShoppingRemindersEnabled = appSettings.shoppingRemindersEnabled,
-            saving = viewModel.saving.collectAsState().value,
-            error = viewModel.actionError.collectAsState().value,
+            saving = viewModel.saving.collectAsStateWithLifecycle().value,
+            error = viewModel.actionError.collectAsStateWithLifecycle().value,
             onCompleteToMealPlan = { requestNotificationPermission ->
                 if (requestNotificationPermission || appSettings.expiryRemindersEnabled) requestNotificationPermissionIfNeeded()
                 viewModel.completeOnboarding()
@@ -716,8 +741,30 @@ fun KitchenApp(
     val isWideScreen = configuration.screenWidthDp >= 600
     val primaryScreens = PrimaryNavigationDestinations.map { it.screen }.toSet()
 
-    BackHandler(enabled = currentScreen !in primaryScreens) {
-        currentScreen = parentScreenFor(currentScreen)
+    var backProgress by remember { mutableStateOf(0f) }
+    PredictiveBackHandler(enabled = currentScreen !in primaryScreens) { events ->
+        val start = currentScreen
+        try {
+            events.collect { backProgress = it.progress }
+            if (start == currentScreen) currentScreen = parentScreenFor(start)
+        } finally {
+            backProgress = 0f
+        }
+    }
+    var changes by rememberSaveable {
+        mutableStateOf(!BuildConfig.DEBUG && launchPrefs.getInt("seen", 0) != BuildConfig.VERSION_CODE)
+    }
+    if (changes && currentScreen == AppScreen.Dashboard) {
+        fun dismissChanges() {
+            launchPrefs.edit().putInt("seen", BuildConfig.VERSION_CODE).apply()
+            changes = false
+        }
+        AlertDialog(
+            onDismissRequest = { dismissChanges() },
+            title = { Text("What’s new in ${BuildConfig.VERSION_NAME}") },
+            text = { Text("Tap Start shop to move through aisles and estimate your trolley. Long-press PantryPal for Voice add. Find updates and privacy controls in Settings.") },
+            confirmButton = { TextButton(onClick = { dismissChanges() }) { Text("Got it") } }
+        )
     }
 
     fun selectScreen(screen: AppScreen) {
@@ -801,10 +848,17 @@ fun KitchenApp(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Column(modifier = Modifier.fillMaxHeight().widthIn(max = 1200.dp).fillMaxWidth()) {
-                    val loading by viewModel.loading.collectAsState()
-                    val loadErrors by viewModel.loadErrors.collectAsState()
-                    val actionError by viewModel.actionError.collectAsState()
+                Column(modifier = Modifier.fillMaxHeight().widthIn(max = 1200.dp).fillMaxWidth().graphicsLayer {
+                    scaleX = 1f - 0.04f * backProgress
+                    scaleY = scaleX
+                }) {
+                    if (com.example.pantrypal.ui.screens.privateScreenLocked(
+                            currentScreen == AppScreen.Settings || currentScreen == AppScreen.DataManagement ||
+                                currentScreen == AppScreen.Household
+                        )) return@Column
+                    val loading by viewModel.loading.collectAsStateWithLifecycle()
+                    val loadErrors by viewModel.loadErrors.collectAsStateWithLifecycle()
+                    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
                     val dataKey = when (currentScreen) {
                         AppScreen.Inventory, AppScreen.Dashboard -> "inventory"
                         AppScreen.MealPlan -> "meals"
@@ -831,16 +885,16 @@ fun KitchenApp(
                         }
                         AppScreen.Dashboard -> {
                             DashboardScreen(
-                                expiringItems,
-                                restockSuggestions,
-                                inventory = inventory,
+                                viewModel.expiringItemsState.collectAsStateWithLifecycle().value,
+                                viewModel.restockSuggestionsState.collectAsStateWithLifecycle().value,
+                                inventory = viewModel.inventoryState.collectAsStateWithLifecycle().value,
                                 onOpenInventory = { currentScreen = AppScreen.Inventory },
                                 onAddRestock = viewModel::addRestockToShopping
                             )
                         }
                         AppScreen.Inventory -> {
                             InventoryScreen(
-                                items = inventory,
+                                items = viewModel.inventoryState.collectAsStateWithLifecycle().value,
                                 onScanIn = { selectScreen(AppScreen.ScanIn) },
                                 onScanOut = { selectScreen(AppScreen.ScanOut) },
                                 onConsume = { item, amount, type, saved ->
@@ -851,8 +905,8 @@ fun KitchenApp(
                                 onSaveDetails = viewModel::updateInventoryDetails,
                                 onMarkEmpty = viewModel::markEmptyAndAdd,
                                 onUndoEmpty = viewModel::undoEmpty,
-                                saving = viewModel.saving.collectAsState().value,
-                                error = viewModel.actionError.collectAsState().value
+                                saving = viewModel.saving.collectAsStateWithLifecycle().value,
+                                error = viewModel.actionError.collectAsStateWithLifecycle().value
                             )
                         }
                         AppScreen.ShoppingList -> ShoppingListScreen(
@@ -862,7 +916,7 @@ fun KitchenApp(
                                 currentScreen = AppScreen.ShoppingTools
                             },
                             onOpenHousehold = { currentScreen = AppScreen.Household },
-                            household = featuresViewModel.householdState.collectAsState().value
+                            household = featuresViewModel.householdState.collectAsStateWithLifecycle().value
                         )
                         AppScreen.MealPlan -> MealPlanScreen(
                             viewModel = viewModel,
@@ -870,11 +924,11 @@ fun KitchenApp(
                             onOpenRecipes = { currentScreen = AppScreen.Recipes }
                         )
                         AppScreen.AddManual -> {
-                            val addItemDefaults by viewModel.addItemDefaults.collectAsState()
+                            val addItemDefaults by viewModel.addItemDefaults.collectAsStateWithLifecycle()
                             AddScreen(
                                 defaults = addItemDefaults,
-                                saving = viewModel.saving.collectAsState().value,
-                                error = viewModel.actionError.collectAsState().value,
+                                saving = viewModel.saving.collectAsStateWithLifecycle().value,
+                                error = viewModel.actionError.collectAsStateWithLifecycle().value,
                                 onAdd = { name, qty, unit, cat, veg, gf, exp, usual, threshold, location, opened, saved ->
                                     viewModel.addItem(
                                         name,
@@ -896,7 +950,7 @@ fun KitchenApp(
                         }
                         AppScreen.Settings -> SettingsScreen(
                             settings = appSettings,
-                            householdConnected = featuresViewModel.householdState.collectAsState().value.liveHouseholdId != null,
+                            householdConnected = featuresViewModel.householdState.collectAsStateWithLifecycle().value.liveHouseholdId != null,
                             hasSeenSettingsIntro = hasSeenSettingsIntro,
                             onSettingsIntroSeen = viewModel::markSettingsIntroSeen,
                             notificationPermissionGranted = hasNotificationPermission,
@@ -950,8 +1004,8 @@ fun KitchenApp(
                             }
                         )
                         AppScreen.Recipes -> {
-                            val state by featuresViewModel.recipeState.collectAsState()
-                            val currentWeek by viewModel.currentWeek.collectAsState()
+                            val state by featuresViewModel.recipeState.collectAsStateWithLifecycle()
+                            val currentWeek by viewModel.currentWeek.collectAsStateWithLifecycle()
                             RecipeScreen(
                                 state = state,
                                 onSearchQueryChange = featuresViewModel::setRecipeQuery,
@@ -991,11 +1045,11 @@ fun KitchenApp(
                             )
                         }
                         AppScreen.Receipt -> {
-                            val result by featuresViewModel.receiptResult.collectAsState()
+                            val result by featuresViewModel.receiptResult.collectAsStateWithLifecycle()
                             val isProcessing by
-                                featuresViewModel.receiptProcessing.collectAsState()
-                            val receiptError by featuresViewModel.receiptError.collectAsState()
-                            val purchaseOptions by featuresViewModel.receiptPurchaseOptions.collectAsState()
+                                featuresViewModel.receiptProcessing.collectAsStateWithLifecycle()
+                            val receiptError by featuresViewModel.receiptError.collectAsStateWithLifecycle()
+                            val purchaseOptions by featuresViewModel.receiptPurchaseOptions.collectAsStateWithLifecycle()
                             ReceiptReviewScreen(
                                 result = result,
                                 purchaseOptions = purchaseOptions,
@@ -1017,7 +1071,7 @@ fun KitchenApp(
                         }
                         AppScreen.ShoppingTools -> {
                             val state by
-                                featuresViewModel.shoppingToolsState.collectAsState()
+                                featuresViewModel.shoppingToolsState.collectAsStateWithLifecycle()
                             ShoppingToolsScreen(
                                 state = state,
                                 onSetBudgetMinor = featuresViewModel::setWeeklyBudget,
@@ -1025,10 +1079,10 @@ fun KitchenApp(
                             )
                         }
                         AppScreen.DataManagement -> {
-                            val state by featuresViewModel.dataState.collectAsState()
+                            val state by featuresViewModel.dataState.collectAsStateWithLifecycle()
                             DataManagementScreen(
                                 state = state,
-                                householdConnected = featuresViewModel.householdState.collectAsState().value.liveHouseholdId != null,
+                                householdConnected = featuresViewModel.householdState.collectAsStateWithLifecycle().value.liveHouseholdId != null,
                                 onExportBackup = {
                                     backupCreateLauncher.launch(
                                         "PantryPal-backup-${java.time.LocalDate.now()}.json"
@@ -1045,7 +1099,7 @@ fun KitchenApp(
                             )
                         }
                         AppScreen.Household -> {
-                            val state by featuresViewModel.householdState.collectAsState()
+                            val state by featuresViewModel.householdState.collectAsStateWithLifecycle()
                             HouseholdCollaborationScreen(
                                 state = state,
                                 onShareSnapshot = {
@@ -1127,16 +1181,16 @@ fun KitchenApp(
         )
     }
 
-    val cookingReview by featuresViewModel.cookingReview.collectAsState()
+    val cookingReview by featuresViewModel.cookingReview.collectAsStateWithLifecycle()
     cookingReview?.let { review ->
-        CookingReviewDialog(review, featuresViewModel.cookingWorking.collectAsState().value,
-            featuresViewModel.cookingError.collectAsState().value, featuresViewModel::dismissCooking, featuresViewModel::confirmCooking)
+        CookingReviewDialog(review, featuresViewModel.cookingWorking.collectAsStateWithLifecycle().value,
+            featuresViewModel.cookingError.collectAsStateWithLifecycle().value, featuresViewModel::dismissCooking, featuresViewModel::confirmCooking)
     }
 
-    val manualChoice by viewModel.manualProductChoice.collectAsState()
+    val manualChoice by viewModel.manualProductChoice.collectAsStateWithLifecycle()
     manualChoice?.let { choice ->
-        val saving by viewModel.saving.collectAsState()
-        val error by viewModel.actionError.collectAsState()
+        val saving by viewModel.saving.collectAsStateWithLifecycle()
+        val error by viewModel.actionError.collectAsStateWithLifecycle()
         AlertDialog(onDismissRequest = { if (!saving) viewModel.cancelManualProductChoice() },
             title = { Text("Add another batch of ${choice.name}?") },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1515,7 +1569,7 @@ fun ScanInScreen(onDismiss: () -> Unit, viewModel: MainViewModel) {
     var foundItem by remember { mutableStateOf<ItemEntity?>(null) }
     var showManualAdd by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
-    val addItemDefaults by viewModel.addItemDefaults.collectAsState()
+    val addItemDefaults by viewModel.addItemDefaults.collectAsStateWithLifecycle()
 
     // Logic to handle detection
     LaunchedEffect(detectedBarcode) {
@@ -1540,8 +1594,8 @@ fun ScanInScreen(onDismiss: () -> Unit, viewModel: MainViewModel) {
         // Navigate to add screen pre-filled
         AddScreen(
             defaults = addItemDefaults,
-                                saving = viewModel.saving.collectAsState().value,
-                                error = viewModel.actionError.collectAsState().value,
+                                saving = viewModel.saving.collectAsStateWithLifecycle().value,
+                                error = viewModel.actionError.collectAsStateWithLifecycle().value,
             barcode = detectedBarcode,
             onAdd = { name, qty, unit, cat, veg, gf, exp, usual, threshold, location, opened, saved ->
                 viewModel.addItem(
@@ -1574,8 +1628,8 @@ fun ScanInScreen(onDismiss: () -> Unit, viewModel: MainViewModel) {
              // Redirect to AddScreen with pre-filled data
              AddScreen(
                 defaults = addItemDefaults,
-                                saving = viewModel.saving.collectAsState().value,
-                                error = viewModel.actionError.collectAsState().value,
+                                saving = viewModel.saving.collectAsStateWithLifecycle().value,
+                                error = viewModel.actionError.collectAsStateWithLifecycle().value,
                 barcode = detectedBarcode,
                 onAdd = { name, qty, unit, cat, veg, gf, exp, usual, threshold, location, opened, saved ->
                     viewModel.addItem(
@@ -1625,7 +1679,7 @@ fun ScanInScreen(onDismiss: () -> Unit, viewModel: MainViewModel) {
                                  onSaved = { showAddSheet = false; onDismiss() }
                              )
                         }
-                    }, enabled = !viewModel.saving.collectAsState().value) {
+                    }, enabled = !viewModel.saving.collectAsStateWithLifecycle().value) {
                         Text("Add 1")
                     }
                 }

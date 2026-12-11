@@ -750,6 +750,8 @@ private fun BuildDetailsCard() {
             label = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             icon = Icons.Default.Info
         )
+        PrivacyPreference()
+        UpdateControls()
         Text(
             "Commit ${BuildConfig.GIT_HASH}",
             style = MaterialTheme.typography.bodyMedium,

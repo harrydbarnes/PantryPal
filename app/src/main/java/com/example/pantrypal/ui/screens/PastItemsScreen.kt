@@ -1,5 +1,6 @@
 package com.example.pantrypal.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pantrypal.ui.components.expressiveItem
 import com.example.pantrypal.ui.components.expressiveItems
 import com.example.pantrypal.ui.components.expressiveItemsIndexed
@@ -23,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun PastItemsScreen(viewModel: MainViewModel) {
-    val pastItems by viewModel.pastItemsState.collectAsState()
+    val pastItems by viewModel.pastItemsState.collectAsStateWithLifecycle()
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT) }
 
     LazyColumn(

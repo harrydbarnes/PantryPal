@@ -50,3 +50,19 @@ Room v10 extends the existing shopping table, retaining shopping IDs, sync IDs, 
 **Complete Shop & Restock** completes only ticked purchases in the selected week/store view, archives them, updates local stock once (including receipt-linked purchases), and removes them. **Remove Ticked Only** retains the archive without adding stock. Either-store items appear in both Tesco and Aldi views. Swipe a pantry row towards the left to mark its batch empty, log consumption and add it to shopping; Undo restores all three changes atomically and refuses to overwrite subsequent edits.
 
 Build requirements: Gradle 9.3.1, AGP 9.1.1 and compile SDK 37 support the current AppFunctions and Material 3 Expressive artefacts. AGP provides built-in Kotlin support; the Kotlin and Compose compiler plugins are aligned at 2.3.21, with KSP at 2.3.13. Minimum SDK 26 and target SDK 35 are unchanged. CI exercises Android 15 and Android 16, including share/voice activity recreation and permission-protected generated service metadata.
+
+## Shopping trips and Android access
+
+Shop → Start shop temporarily uses the selected shop’s aisle order and keeps the screen awake. Exit shop restores normal planning. The estimate covers ticked, unfinished purchases only. It uses the latest compatible GBP price in your own history, across retailers. Missing matches are excluded and the label reports coverage. The optional bell shows a count only, visible on the lock screen if Android permits it. It refreshes while Shop is active and expires after two hours without an update.
+
+Long-press the launcher icon → Voice add to dictate one item, review the text and save to the active week. The widget’s quick add uses the same weekly list. The shopping tile can be added from Android’s Quick Settings editor. “Weekly Shop” is also accepted as an exact Keep checklist title for authorised Workspace imports. Personal accounts can share the list manually. Gemini invocation requires Google's developer registration and availability.
+
+Settings → About includes optional last-tab restore and an Android 11+ device authentication prompt for Settings, Data and Household. This is a screen privacy feature. It does not encrypt backups or restrict the normal shopping list, widget or voice entry.
+
+## Signed distribution
+
+CI versions use 1.1.<workflow run number> and code 1000 + run number, independently per package. Stable and Preview must retain their original signing keys. For stable releases push a v* tag or explicitly enable publish_update on Release Android Bundle. For a public prerelease select preview_apk and publish_update in Build Android APK. Ordinary PRs never publish installers. Use a fresh workflow run for each build. Download the APK directly from Releases. A debug-signed installation cannot be updated with a release key. Preserve an exported backup before changing signing channels.
+
+On signed builds select Settings → About → Check for updates. The app inspects the latest 100 GitHub releases, filtering by channel. The downloaded file must match the GitHub asset SHA-256, package, version name, newer version code and installed signing certificate. Android controls approval. This installer is intended for direct distribution. Review install permission requirements before distributing via a store.
+
+CI records emulator cold starts, resumes, memory and existing recipe scroll metrics. Reinstallation verifies package isolation and file retention alongside the Room migration tests. The starter baseline profile is hand-authored. Compare release performance on the same physical device before making latency claims.

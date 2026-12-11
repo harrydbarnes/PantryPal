@@ -78,7 +78,10 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
                     }
                 )
                 setOnClickPendingIntent(R.id.widget_title, openAppIntent(context))
-                setOnClickPendingIntent(R.id.widget_shopping_count, openAppIntent(context))
+                setOnClickPendingIntent(R.id.widget_shopping_count, PendingIntent.getActivity(
+                    context, 1, Intent(context, MainActivity::class.java).setAction("com.example.pantrypal.OPEN_SHOPPING"),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                ))
                 setOnClickPendingIntent(R.id.widget_quick_add, quickAddIntent(context))
             }
         }
@@ -86,7 +89,7 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
         private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java),
+            Intent(context, MainActivity::class.java).setAction("com.example.pantrypal.OPEN_PANTRY"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

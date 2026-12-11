@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="dictate" android:shortcutShortLabel="@string/shortcut_dictate" android:icon="@mipmap/ic_launcher">
+        <intent android:action="com.example.pantrypal.DICTATE" android:targetPackage="com.example.pantrypal" android:targetClass="com.example.pantrypal.widget.WidgetQuickAddActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="shopping" android:shortcutShortLabel="@string/shopping_list_title" android:icon="@mipmap/ic_launcher">
+        <intent android:action="com.example.pantrypal.OPEN_SHOPPING" android:targetPackage="com.example.pantrypal" android:targetClass="com.example.pantrypal.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="pantry" android:shortcutShortLabel="@string/shortcut_pantry" android:icon="@mipmap/ic_launcher">
+        <intent android:action="com.example.pantrypal.OPEN_PANTRY" android:targetPackage="com.example.pantrypal" android:targetClass="com.example.pantrypal.MainActivity" />
+    </shortcut>
     <capability android:name="actions.intent.CREATE_ITEM_LIST">
         <intent android:action="android.intent.action.INSERT"
             android:targetPackage="com.example.pantrypal" android:targetClass="com.example.pantrypal.MainActivity">
