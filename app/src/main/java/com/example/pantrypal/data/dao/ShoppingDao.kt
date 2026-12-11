@@ -10,7 +10,7 @@ interface ShoppingDao {
     @Query("SELECT * FROM shopping_list ORDER BY isChecked ASC, addedAt DESC")
     fun getAllShoppingItems(): Flow<List<ShoppingItemEntity>>
 
-    @Query("SELECT * FROM shopping_archive ORDER BY completedAt DESC, archiveId DESC")
+    @Query("SELECT * FROM shopping_archive ORDER BY completedAt DESC, archiveId DESC LIMIT 12")
     fun getShoppingArchive(): Flow<List<ShoppingArchiveEntity>>
 
     @Query("SELECT * FROM shopping_list")

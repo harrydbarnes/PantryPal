@@ -5,6 +5,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ShoppingListIngestParserTest {
+    @Test fun weeklyShopTitleIsNotAnItem() {
+        val items = ShoppingListIngestParser.parseKeepSharedText("Weekly Shop\n[ ] Milk\n[x] Bread")
+        assertEquals(listOf("Milk"), items.map { it.name })
+    }
+
     @Test fun keepsUntickedGroceriesAndSkipsTickedRowsAndHeading() {
         val items = ShoppingListIngestParser.parseKeepSharedText("Weekly shopping list\n[ ] Milk\n- Bread\n* Courgettes\n☐ Yoghurt\n[x] Cheese\n[X] Rice\n☑ Wipes\n✓ Apples")
         assertEquals(listOf("Milk", "Bread", "Courgettes", "Yoghurt"), items.map { it.name })

@@ -88,8 +88,9 @@ android {
         applicationId = "com.example.pantrypal"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        val buildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toInt() ?: 1
+        versionCode = buildNumber + 1000
+        versionName = "1.1.$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -110,7 +111,8 @@ android {
             }
         }
         create("preview") {
-            initWith(getByName("debug"))
+            // CI isolation tests use run-as. Only distributed, signed previews use release optimisation.
+            initWith(getByName(if (releaseSigningConfigured) "release" else "debug"))
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
             matchingFallbacks += listOf("debug")
@@ -165,6 +167,8 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
 
     implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.activity:activity-compose:1.13.0")

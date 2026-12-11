@@ -61,6 +61,7 @@ fun BarcodeScanner(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val cameraProviderFuture = remember(context) { ProcessCameraProvider.getInstance(context) }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     val scannerConfig = remember { AtomicReference(ScannerConfig()) }
     val disposed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -88,7 +89,6 @@ fun BarcodeScanner(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 val previewView = PreviewView(ctx)
-                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
 
                 cameraProviderFuture.addListener({
                     if (disposed.get()) return@addListener
@@ -184,13 +184,20 @@ private fun processImageProxy(
 ) {
     val mediaImage = imageProxy.image
     if (mediaImage != null) {
-        val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-        scanner.process(image)
+        val task = try {
+            scanner.process(InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees))
+        } catch (error: RuntimeException) {
+            imageProxy.close()
+            android.util.Log.w("BarcodeScanner", "Could not analyse frame", error)
+            return
+        }
+        task
             .addOnSuccessListener { barcodes ->
                 for (barcode in barcodes) {
                     if (isBarcodeInViewfinder(barcode, imageProxy, config)) {
                         barcode.rawValue?.let {
                             onBarcodeDetected(it)
+                            return@addOnSuccessListener
                         }
                     }
                 }

@@ -28,6 +28,10 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
         private const val UNIQUE_WORK_NAME = "pantry_pal_widget_update"
 
         fun updateWidgets(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, PantryPalWidgetProvider::class.java)
+            if (manager.getAppWidgetIds(component).isEmpty()) return
+
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 ExistingWorkPolicy.KEEP,
@@ -42,16 +46,21 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
         }
 
         internal suspend fun updateWidgetsNow(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, PantryPalWidgetProvider::class.java)
+            val widgetIds = manager.getAppWidgetIds(component)
+            if (widgetIds.isEmpty()) return
+
             val app = context.applicationContext as PantryPalApplication
             val database = app.database
-            val openCount = database.shoppingDao().countOpenShoppingItems()
+            val prefs = context.getSharedPreferences(com.example.pantrypal.util.AppPreferences.FILE_NAME, Context.MODE_PRIVATE)
+            val week = prefs.getString("active_shopping_week", null) ?: prefs.getString("current_week", "A") ?: "A"
+            val openCount = database.shoppingDao().countOpenShoppingItemsForWeek(week)
             val expiring = database.inventoryDao().getExpiringItemsSnapshot(
                 expiringCutoffMillis(),
                 3
             )
-            val manager = AppWidgetManager.getInstance(context)
-            val component = ComponentName(context, PantryPalWidgetProvider::class.java)
-            manager.getAppWidgetIds(component).forEach { widgetId ->
+            widgetIds.forEach { widgetId ->
                 manager.updateAppWidget(widgetId, createViews(context, openCount, expiring.map { it.name }))
             }
         }
@@ -71,7 +80,10 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
                     }
                 )
                 setOnClickPendingIntent(R.id.widget_title, openAppIntent(context))
-                setOnClickPendingIntent(R.id.widget_shopping_count, openAppIntent(context))
+                setOnClickPendingIntent(R.id.widget_shopping_count, PendingIntent.getActivity(
+                    context, 1, Intent(context, MainActivity::class.java).setAction("com.example.pantrypal.OPEN_SHOPPING"),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                ))
                 setOnClickPendingIntent(R.id.widget_quick_add, quickAddIntent(context))
             }
         }
@@ -79,7 +91,7 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
         private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java),
+            Intent(context, MainActivity::class.java).setAction("com.example.pantrypal.OPEN_PANTRY"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

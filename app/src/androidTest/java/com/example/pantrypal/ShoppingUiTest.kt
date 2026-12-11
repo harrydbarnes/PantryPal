@@ -15,6 +15,20 @@ import org.junit.runner.RunWith
 class ShoppingUiTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun focusModeSurvivesRecreationAndRestoresQuickEntry() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(AppPreferences.FILE_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean(AppPreferences.KEY_ONBOARDING_COMPLETE, true).commit()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Shop").performClick()
+            compose.onNodeWithText("Start shop").performClick()
+            compose.onNodeWithText("Quick add").assertDoesNotExist()
+            scenario.recreate()
+            compose.onNodeWithText("Exit shop").performClick()
+            compose.onNodeWithText("Quick add").assertIsDisplayed()
+        }
+    }
+
     @Test fun emptySectionAcceptsItsFirstItemAndShoppingSurvivesRecreation() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences(AppPreferences.FILE_NAME, Context.MODE_PRIVATE).edit()

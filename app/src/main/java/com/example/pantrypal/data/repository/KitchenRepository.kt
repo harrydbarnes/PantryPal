@@ -159,7 +159,7 @@ class KitchenRepository(
     }
 
     suspend fun undoQuickAdd(change: QuickAddChange) = shoppingTransaction {
-        val current = shoppingDao.getAllShoppingItemsSnapshot().firstOrNull { it.syncId == change.after.syncId }
+        val current = findShoppingRow(change.after.syncId)
         require(current == change.after) { "This item changed since you added it. Edit its quantity instead." }
         if (change.before == null) shoppingDao.deleteShoppingItem(change.after)
         else shoppingDao.updateShoppingItem(change.before)
@@ -329,8 +329,12 @@ class KitchenRepository(
                 ?: linked?.preferredStore ?: product?.preferredStore ?: com.example.pantrypal.data.entity.StoreTag.EITHER)
     }
 
+    private suspend fun findShoppingRow(id: String): ShoppingItemEntity? =
+        if (database != null) database.shoppingListDao().bySyncId(id)
+        else shoppingDao.getAllShoppingItemsSnapshot().firstOrNull { it.syncId == id }
+
     suspend fun editShoppingItem(syncId: String, edit: (ShoppingItemEntity) -> ShoppingItemEntity) = shoppingTransaction {
-        val current = shoppingDao.getAllShoppingItemsSnapshot().firstOrNull { it.syncId == syncId }
+        val current = findShoppingRow(syncId)
             ?: error("This item was removed. Refresh your list.")
         var updated = edit(current)
         if (!updated.name.equals(current.name, true)) updated = enrichShoppingItem(updated.copy(inventoryId = null,

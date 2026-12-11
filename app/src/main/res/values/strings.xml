@@ -125,4 +125,6 @@
     <string name="stock_empty_added">Marked empty and added to shopping.</string>
     <string name="stock_empty_action">Mark empty; replace if needed</string>
     <string name="action_undo">Undo</string>
+    <string name="shortcut_pantry">Pantry</string>
+    <string name="shortcut_dictate">Voice add</string>
 </resources>
