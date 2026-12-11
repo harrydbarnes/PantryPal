@@ -20,7 +20,7 @@ object ShoppingListIngestParser {
             val line = raw.trim().removePrefix("\uFEFF")
             if (line.isBlank() || ticked.matches(line)) return@mapNotNull null
             val clean = line.replace(bullet, "").trim()
-            if (clean.isBlank() || clean.equals("Shopping", true) || clean.equals("Shopping list", true) || clean.equals("Weekly shopping list", true)) return@mapNotNull null
+            if (clean.isBlank() || clean.equals("Shopping", true) || clean.equals("Shopping list", true) || clean.equals("Weekly shopping list", true) || clean.equals("Weekly Shop", true)) return@mapNotNull null
             require(clean.length <= 200) { "A shopping item is too long. Shorten its name and try again." }
             val match = count.matchEntire(clean)
             if (match != null) {

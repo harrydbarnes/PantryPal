@@ -42,6 +42,7 @@ class PantryPalApplication : Application(), Configuration.Provider {
         householdSync
         database.invalidationTracker.addObserver(object : androidx.room.InvalidationTracker.Observer(
             "shopping_list",
+            "shopping_sections",
             "inventory",
             "items"
         ) {

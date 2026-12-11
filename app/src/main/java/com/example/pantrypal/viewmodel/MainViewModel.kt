@@ -165,6 +165,7 @@ class MainViewModel(private val repository: KitchenRepository, application: Appl
     fun setShoppingWeek(week: String) {
         _shoppingWeek.value = week
         prefs.edit().putString("active_shopping_week", week).apply()
+        com.example.pantrypal.widget.PantryPalWidgetProvider.updateWidgets(getApplication<Application>())
     }
 
     fun completeOnboarding() {

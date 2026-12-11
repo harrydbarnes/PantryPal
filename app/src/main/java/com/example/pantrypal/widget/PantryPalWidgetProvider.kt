@@ -53,7 +53,9 @@ class PantryPalWidgetProvider : AppWidgetProvider() {
 
             val app = context.applicationContext as PantryPalApplication
             val database = app.database
-            val openCount = database.shoppingDao().countOpenShoppingItems()
+            val prefs = context.getSharedPreferences(com.example.pantrypal.util.AppPreferences.FILE_NAME, Context.MODE_PRIVATE)
+            val week = prefs.getString("active_shopping_week", null) ?: prefs.getString("current_week", "A") ?: "A"
+            val openCount = database.shoppingDao().countOpenShoppingItemsForWeek(week)
             val expiring = database.inventoryDao().getExpiringItemsSnapshot(
                 expiringCutoffMillis(),
                 3

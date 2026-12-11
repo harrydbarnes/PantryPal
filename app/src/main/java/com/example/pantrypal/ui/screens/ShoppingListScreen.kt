@@ -114,6 +114,7 @@ import com.example.pantrypal.util.ShoppingMetadata
 import com.example.pantrypal.util.normalizeShoppingName
 import com.example.pantrypal.util.parseQuickShoppingEntry
 import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -260,7 +261,7 @@ private fun ShoppingListContent(
     val latestRows by androidx.compose.runtime.rememberUpdatedState(visibleItems)
     fun tick(row: ShoppingItemEntity, lastInAisle: Boolean) {
         viewModel.toggleShoppingItem(row) {
-            if (!focus) return@toggleShoppingItem
+            if (!focus || !scope.isActive) return@toggleShoppingItem
             if (lastInAisle) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 scope.launch { listState.scrollToItem(0) }

@@ -42,7 +42,7 @@ private fun findUpdate(): Update? {
     }
     val preview = BuildConfig.BUILD_TYPE == "preview"
     val suffix = if (preview) "-preview" else ""
-    val pattern = Regex("""PantryPal-1\.1\.(\d+)$suffix\.apk""")
+    val pattern = Regex("""PantryPal-1\.1\.(\d+)${suffix}\.apk""")
     var best = BuildConfig.VERSION_CODE
     var update: Update? = null
     for (i in 0 until releases.length()) {
