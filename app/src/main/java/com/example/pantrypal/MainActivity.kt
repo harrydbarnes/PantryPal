@@ -86,7 +86,6 @@ import com.example.pantrypal.ui.components.ExpressiveHero
 import com.example.pantrypal.ui.components.FriendlyEmptyState
 import com.example.pantrypal.ui.components.PantryPalSpacing
 import com.example.pantrypal.ui.components.SectionHeading
-import com.example.pantrypal.ui.components.StatusPill
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -1364,29 +1363,12 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(PantryPalSpacing.sm)
     ) {
         expressiveItem {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatusPill(
-                    label = "${expiringItems.size} expiring soon",
-                    icon = Icons.Default.WarningAmber,
-                    containerColor = if (expiringItems.isEmpty()) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    },
-                    contentColor = if (expiringItems.isEmpty()) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    }
-                )
-                StatusPill(
-                    label = "${restockSuggestions.size} restock ideas",
-                    icon = Icons.Default.Replay
-                )
-            }
+            com.example.pantrypal.ui.components.MarketBoard(
+                stock = inventory.size,
+                due = expiringItems.size,
+                low = restockSuggestions.size,
+                onOpenInventory = onOpenInventory
+            )
         }
 
         expressiveItem {

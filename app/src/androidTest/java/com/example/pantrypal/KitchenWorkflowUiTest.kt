@@ -29,6 +29,18 @@ internal fun captureReviewScreen(compose: ComposeContentTestRule, name: String) 
 class KitchenWorkflowUiTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun marketBoardOpensPantry() {
+        var opened = false
+        compose.setContent {
+            com.example.pantrypal.ui.theme.PantryPalTheme(darkTheme = true) {
+                com.example.pantrypal.ui.components.MarketBoard(12, 2, 3) { opened = true }
+            }
+        }
+        compose.onNodeWithText("2 expiring soon · 3 restock ideas").assertIsDisplayed()
+        compose.onNodeWithText("View pantry (12)").performClick()
+        compose.runOnIdle { assertTrue(opened) }
+    }
+
     @Test fun cookingScalesPortionsAndRetainsReviewOnFailure() {
         val recipe = Recipe(id = 42, title = "Rice bowl", servings = 4.0, ingredients = listOf(RecipeIngredientNormalizer.parse("600 g rice")))
         val stock = InventoryWithItemMap(inventoryId = 1, itemId = 1, quantity = 800.0, unit = "g", addedDate = 0,

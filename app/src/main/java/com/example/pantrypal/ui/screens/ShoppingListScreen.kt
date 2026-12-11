@@ -210,6 +210,19 @@ private fun ShoppingListContent(
         }
     }
 
+    val (tickedRows, remainingRows) = remember(visibleItems) { visibleItems.partition { it.isChecked } }
+    val stockByName = remember(inventory, aisleMode) {
+        // associateBy keeps the last match. Reverse to retain the first batch as before.
+        if (aisleMode) inventory.asReversed().associateBy { normalizeShoppingName(it.name) }
+        else emptyMap()
+    }
+    val aisleGroups = remember(remainingRows, stockByName, aisles, layout, profile, aisleMode) {
+        if (!aisleMode) emptyMap() else remainingRows.groupBy { row ->
+            val stock = stockByName[normalizeShoppingName(row.name)]
+            ShoppingAisles.aisleFor(row.name, aisles, layout, stock?.category, stock?.storageLocation, profile)
+        }
+    }
+
     var showPlanningControls by rememberSaveable { mutableStateOf(false) }
     val quickAddName by viewModel.quickAddDraft.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -261,7 +274,7 @@ private fun ShoppingListContent(
                         onSubmit = ::submitQuickAdd, onAddSuggestion = ::addQuickEntry,
                         suggestions = products.map { it.name } + history.map { it.displayName },
                         preferredStores = products.associate { normalizeShoppingName(it.name) to it.preferredStore.label },
-                        listedNames = visibleItems.filterNot { it.isChecked }.map { normalizeShoppingName(it.name) }.toSet(),
+                        listedNames = remainingRows.map { normalizeShoppingName(it.name) }.toSet(),
                         enabled = !saving
                     )
                     if (!keyboardVisible && unfinishedPurchases.isNotEmpty()) {
@@ -283,7 +296,7 @@ private fun ShoppingListContent(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("${currentWeekDetails?.displayName ?: "Week $selectedWeek"} · ${visibleItems.count { !it.isChecked }} left", style = MaterialTheme.typography.titleMedium)
+                            Text("${currentWeekDetails?.displayName ?: "Week $selectedWeek"} · ${remainingRows.size} left", style = MaterialTheme.typography.titleMedium)
                             if (!keyboardVisible) Text(dates, style = MaterialTheme.typography.bodySmall)
                         }
                         IconToggleButton(checked = shopMode, onCheckedChange = { shopMode = it }) {
@@ -303,6 +316,12 @@ private fun ShoppingListContent(
                             }
                         }
                         else if (hasFinishedRegulars) TextButton(enabled = !saving, onClick = { viewModel.prepareNextShop() }) { Text("Prepare next shop") }
+                    }
+                    if (!keyboardVisible && visibleItems.isNotEmpty()) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { tickedRows.size.toFloat() / visibleItems.size },
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        )
                     }
                     if (!keyboardVisible) TextButton(onClick = onOpenHousehold, contentPadding = PaddingValues(0.dp)) {
                         Icon(Icons.Outlined.Group, contentDescription = null)
@@ -355,13 +374,13 @@ private fun ShoppingListContent(
             expressiveItem {
                 ExpressiveHero(
                     eyebrow = currentWeekDetails?.displayName ?: "Week $selectedWeek",
-                    title = if (visibleItems.all { it.isChecked } && visibleItems.isNotEmpty()) {
+                    title = if (remainingRows.isEmpty() && visibleItems.isNotEmpty()) {
                         "That’s the whole shop ticked off"
                     } else {
-                        "${visibleItems.count { !it.isChecked }} item${if (visibleItems.count { !it.isChecked } == 1) "" else "s"} left to gather"
+                        "${remainingRows.size} item${if (remainingRows.size == 1) "" else "s"} left to gather"
                     },
                     supportingText = "Recurring essentials and meal-plan ingredients, sorted into a list that feels manageable.",
-                    icon = if (visibleItems.all { it.isChecked } && visibleItems.isNotEmpty()) {
+                    icon = if (remainingRows.isEmpty() && visibleItems.isNotEmpty()) {
                         Icons.Default.CheckCircle
                     } else {
                         Icons.Default.ShoppingCart
@@ -427,7 +446,7 @@ private fun ShoppingListContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StatusPill(
-                        label = "${visibleItems.count { it.isChecked }} packed",
+                        label = "${tickedRows.size} packed",
                         icon = Icons.Default.CheckCircle,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -471,9 +490,8 @@ private fun ShoppingListContent(
             }
             }
             if (aisleMode) {
-                val groups = visibleItems.filterNot { it.isChecked }.groupBy { ShoppingAisles.aisleFor(it.name, aisles, layout, inventory.firstOrNull { stock -> normalizeShoppingName(stock.name) == normalizeShoppingName(it.name) }?.category, inventory.firstOrNull { stock -> normalizeShoppingName(stock.name) == normalizeShoppingName(it.name) }?.storageLocation, profile) }
                 (aisles + ShoppingAisles.UNASSIGNED).forEach { aisle ->
-                    val rows = groups[aisle].orEmpty().sortedBy { it.isChecked }
+                    val rows = aisleGroups[aisle].orEmpty()
                     if (rows.isNotEmpty()) {
                         stickyHeader(key = "aisle-$aisle") { Surface(Modifier.fillMaxWidth().then(shoppingMotion()), color = MaterialTheme.colorScheme.surfaceContainer) { Text(aisle, Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge) } }
                         expressiveItemsIndexed(rows, key = { _, row -> "item-${row.syncId}" }) { index, row ->
@@ -485,7 +503,7 @@ private fun ShoppingListContent(
                 }
             } else {
                 sections.forEach { section ->
-                    val sectionItems = shoppingItemsForSection(visibleItems.filterNot { it.isChecked }, section.sectionId)
+                    val sectionItems = shoppingItemsForSection(remainingRows, section.sectionId)
                     expressiveItem(key = "section-${section.syncId}") {
                         ShoppingSectionHeader(section, sectionItems.isEmpty(),
                             onAdd = { editingItem = null; itemEditorSection = section },
@@ -506,7 +524,6 @@ private fun ShoppingListContent(
                 }
             }
 
-            val tickedRows = visibleItems.filter { it.isChecked }
             if (tickedRows.isNotEmpty()) {
                 expressiveItem(key = "ticked-heading") {
                     TextButton(onClick = { showTicked = !showTicked }) {
@@ -531,7 +548,7 @@ private fun ShoppingListContent(
                 }
             }
 
-            if (!loading && visibleItems.none { !it.isChecked }) {
+            if (!loading && remainingRows.isEmpty()) {
                 expressiveItem {
                     Text(
                         stringResource(if (visibleItems.isEmpty()) R.string.shopping_empty_entry else R.string.shopping_all_ticked),
@@ -697,7 +714,7 @@ private fun ShoppingListContent(
     finishedCount?.let { count ->
         AlertDialog(onDismissRequest = { finishedCount = null },
             title = { Text("Shop finished") },
-            text = { Text("$count purchases saved to your shop history. ${visibleItems.count { !it.isChecked }} items are still unpurchased. Recurring essentials stay ticked until you prepare the next shop.") },
+            text = { Text("$count purchases saved to your shop history. ${remainingRows.size} items are still unpurchased. Recurring essentials stay ticked until you prepare the next shop.") },
             confirmButton = { Button(enabled = !saving, onClick = { viewModel.prepareNextShop { finishedCount = null } }) { Text("Prepare next shop") } },
             dismissButton = { TextButton(onClick = { finishedCount = null }) { Text("Done") } })
     }

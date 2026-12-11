@@ -69,12 +69,24 @@ fun InventoryScreen(
     var consumptionType by rememberSaveable { mutableStateOf(ConsumptionType.FINISHED) }
     var editingStockItem by remember { mutableStateOf<InventoryUiModel?>(null) }
 
+    val filtering = query.isNotBlank() || category != null || location != null ||
+        expiryFilter != null || lowStockOnly || openedOnly
+    fun resetFilters() {
+        query = ""
+        category = null
+        location = null
+        expiryFilter = null
+        lowStockOnly = false
+        openedOnly = false
+    }
+
     val filteredItems = remember(items, query, category, location, expiryFilter, lowStockOnly, openedOnly, sort) {
+        val term = query.trim()
         val filtered = items.asSequence()
             .filter {
                 query.isBlank() ||
-                    it.name.contains(query, ignoreCase = true) ||
-                    it.category.contains(query, ignoreCase = true)
+                    it.name.contains(term, ignoreCase = true) ||
+                    it.category.contains(term, ignoreCase = true)
             }
             .filter { category == null || it.category == category }
             .filter { location == null || it.storageLocation == location }
@@ -101,8 +113,10 @@ fun InventoryScreen(
         expressiveItem {
             ExpressiveHero(
                 eyebrow = "Kitchen cupboard",
-                title = "${filteredItems.size} of ${items.size} pantry item${if (items.size == 1) "" else "s"}",
-                supportingText = "Finish what you have, spot what’s low, and make every ingredient count.",
+                title = if (filtering) "${filteredItems.size} of ${items.size} shown"
+                    else "${items.size} pantry item${if (items.size == 1) "" else "s"}",
+                supportingText = if (items.isEmpty()) "Scan your first item to get started."
+                    else "${items.count { it.expiryStatus == ExpiryStatus.TODAY }} due today · ${items.count { it.isRestockNeeded }} low in stock across the pantry",
                 icon = Icons.Default.Inventory2,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -147,6 +161,7 @@ fun InventoryScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (filtering) TextButton(onClick = { resetFilters() }) { Text("Clear all filters") }
                 Box {
                     FilterChip(
                         selected = category != null,

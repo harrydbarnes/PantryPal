@@ -295,7 +295,7 @@ private fun AppearanceSettingsCard(
         SettingSwitchRow(
             title = "Dynamic colour",
             supportingText = if (dynamicColorAvailable) {
-                "Borrow accent colours from your wallpaper."
+                "Use wallpaper colours instead of the market palette."
             } else {
                 "Available on Android 12 and newer."
             },
