@@ -295,7 +295,7 @@ private fun AppearanceSettingsCard(
         SettingSwitchRow(
             title = "Dynamic colour",
             supportingText = if (dynamicColorAvailable) {
-                "Borrow accent colours from your wallpaper."
+                "Use wallpaper colours instead of the market palette."
             } else {
                 "Available on Android 12 and newer."
             },
@@ -750,6 +750,8 @@ private fun BuildDetailsCard() {
             label = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             icon = Icons.Default.Info
         )
+        PrivacyPreference()
+        UpdateControls()
         Text(
             "Commit ${BuildConfig.GIT_HASH}",
             style = MaterialTheme.typography.bodyMedium,

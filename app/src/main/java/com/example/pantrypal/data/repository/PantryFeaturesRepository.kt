@@ -468,7 +468,7 @@ class PantryFeaturesRepository(
                 ) ?: "SYSTEM",
                 dynamicColorEnabled = preferences.getBoolean(
                     AppPreferences.KEY_DYNAMIC_COLOR,
-                    true
+                    false
                 ),
                 expiryRemindersEnabled = preferences.getBoolean(
                     AppPreferences.KEY_EXPIRY_REMINDERS,

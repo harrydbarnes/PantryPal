@@ -1,6 +1,7 @@
 package com.example.pantrypal.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 object PantryPalSpacing {
@@ -50,36 +50,26 @@ fun ExpressiveHero(
         color = containerColor,
         contentColor = contentColor
     ) {
-        Row(
-            modifier = Modifier.padding(PantryPalSpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(PantryPalSpacing.sm),
-            verticalAlignment = Alignment.Top
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = contentColor.copy(alpha = 0.12f),
-                contentColor = contentColor
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(12.dp).size(28.dp)
-                )
-            }
+        Column {
+            MarketAwning(contentColor.copy(alpha = 0.28f), containerColor)
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(PantryPalSpacing.xxs)
             ) {
-                Text(
-                    text = eyebrow.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = contentColor.copy(alpha = 0.78f)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = eyebrow.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        letterSpacing = 1.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    trailingContent?.invoke()
+                }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
                     text = supportingText,
@@ -87,7 +77,6 @@ fun ExpressiveHero(
                     color = contentColor.copy(alpha = 0.82f)
                 )
             }
-            trailingContent?.invoke()
         }
     }
 }

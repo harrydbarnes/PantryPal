@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <application
         android:name=".PantryPalApplication"
         android:allowBackup="true"
@@ -65,6 +68,11 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <service android:name=".widget.ShopTile" android:exported="true"
+            android:label="@string/shopping_list_title" android:icon="@drawable/ic_shop_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name=".integration.PantryPalAgentService"
             android:permission="android.permission.BIND_APP_FUNCTION_SERVICE" android:exported="true"
             android:enabled="@bool/app_functions_supported" tools:targetApi="36">
@@ -75,7 +83,7 @@
         <property android:name="android.app.appfunctions.app_metadata" android:resource="@xml/app_metadata" />
         <activity
             android:name=".widget.WidgetQuickAddActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/widget_quick_add_title"
             android:theme="@style/Theme.PantryPal" />
         <receiver

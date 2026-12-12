@@ -1,5 +1,6 @@
 package com.example.pantrypal.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pantrypal.ui.components.expressiveItem
 import com.example.pantrypal.ui.components.expressiveItems
 import com.example.pantrypal.ui.components.expressiveItemsIndexed
@@ -56,7 +57,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,14 +87,14 @@ fun MealPlanScreen(
     onOpenRecipes: () -> Unit = {},
     onCookMeal: (MealEntity) -> Unit = {}
 ) {
-    val buildPreview by viewModel.shoppingBuildPreview.collectAsState()
-    val saving by viewModel.saving.collectAsState()
-    val error by viewModel.actionError.collectAsState()
-    val currentWeek by viewModel.currentWeek.collectAsState()
-    val meals by viewModel.mealsState.collectAsState()
-    val weeks by viewModel.mealWeeksState.collectAsState()
-    val inventory by viewModel.inventoryState.collectAsState()
-    val hasSeenMealPlanIntro by viewModel.hasSeenMealPlanIntro.collectAsState()
+    val buildPreview by viewModel.shoppingBuildPreview.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val error by viewModel.actionError.collectAsStateWithLifecycle()
+    val currentWeek by viewModel.currentWeek.collectAsStateWithLifecycle()
+    val meals by viewModel.mealsState.collectAsStateWithLifecycle()
+    val weeks by viewModel.mealWeeksState.collectAsStateWithLifecycle()
+    val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
+    val hasSeenMealPlanIntro by viewModel.hasSeenMealPlanIntro.collectAsStateWithLifecycle()
     var displayedWeek by rememberSaveable(currentWeek) { mutableStateOf(currentWeek) }
     var showMealPlanIntro by rememberSaveable { mutableStateOf(!hasSeenMealPlanIntro) }
     var editingMeal by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<MealEntity?, String>(
@@ -107,7 +107,7 @@ fun MealPlanScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val reviewOpen by viewModel.shoppingReviewOpen.collectAsState()
+    val reviewOpen by viewModel.shoppingReviewOpen.collectAsStateWithLifecycle()
     buildPreview?.takeIf { reviewOpen }?.let { preview ->
         ShoppingPreparationDialog(viewModel, preview, weeks.firstOrNull { it.weekId == preview.weekId }?.displayName ?: "Week ${preview.weekId}")
     }

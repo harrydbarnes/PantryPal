@@ -74,7 +74,9 @@ class KeepApiSyncWorker(context: Context, parameters: WorkerParameters) : Corout
                 db.withTransaction {
                     response.getAsJsonArray("notes")?.forEach { element ->
                         val note = element.asJsonObject
-                        if (note.get("trashed")?.asBoolean == true || note.get("title")?.asString?.contains("Shopping", true) != true) return@forEach
+                        val title = note.get("title")?.asString.orEmpty().trim()
+                        if (note.get("trashed")?.asBoolean == true ||
+                            (!title.contains("Shopping", true) && !title.equals("Weekly Shop", true))) return@forEach
                         val name = note.get("name")?.asString ?: return@forEach
                         val lines = note.getAsJsonObject("body")?.getAsJsonObject("list")?.getAsJsonArray("listItems") ?: return@forEach
                         val prefix = "keep:" + hash(email) + ":" + hash("$name|$week") + ":"

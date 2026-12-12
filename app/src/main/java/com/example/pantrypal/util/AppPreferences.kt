@@ -26,7 +26,7 @@ enum class ShoppingReminderTiming {
 
 data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val dynamicColorEnabled: Boolean = true,
+    val dynamicColorEnabled: Boolean = false,
     val expiryRemindersEnabled: Boolean = false,
     val shoppingRemindersEnabled: Boolean = false,
     val shoppingDayOfWeek: Int = AppPreferences.DEFAULT_SHOPPING_DAY,
@@ -69,7 +69,7 @@ object AppPreferences {
             themeMode = AppThemeMode.fromStoredValue(
                 preferences.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)
             ),
-            dynamicColorEnabled = preferences.getBoolean(KEY_DYNAMIC_COLOR, true),
+            dynamicColorEnabled = preferences.getBoolean(KEY_DYNAMIC_COLOR, false),
             expiryRemindersEnabled = preferences.getBoolean(KEY_EXPIRY_REMINDERS, false),
             shoppingRemindersEnabled = preferences.getBoolean(KEY_SHOPPING_REMINDERS, false),
             shoppingDayOfWeek = preferences.getInt(
